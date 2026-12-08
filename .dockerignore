@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+.DS_Store
+team_private/
+docs/
+tests/
+README.md
+*.mp4
+*.mov
+*.avi
+*.m4a

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SE005: Traffic Vehicle Counter</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <h1>Traffic Vehicle Counter</h1>
+      <p>
+        Upload one elevated street photo to count passenger cars, motorcycles, and heavy vehicles using YOLOv8n.
+      </p>
+    </header>
+
+    <section class="samples-section" aria-label="Quick overpass samples">
+      <div class="samples-header">
+        <span>Quick test with overpass sample photos:</span>
+      </div>
+      <div class="samples-list" id="samples-list">
+        <span class="samples-empty">No sample photos in frontend/samples/ yet. Upload a traffic photo below.</span>
+      </div>
+    </section>
+
+    <label class="upload-box" id="upload-box" for="file-input">
+      <input
+        id="file-input"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+      />
+      <div class="upload-title">Select a traffic photo or drag and drop here</div>
+      <div class="upload-hint">Supports JPG, PNG, WEBP (max 10 MB)</div>
+    </label>
+
+    <div class="preview-wrap" id="preview-wrap">
+      <img id="preview-img" alt="Selected traffic photo preview" />
+      <div class="file-name" id="file-name"></div>
+    </div>
+
+    <!-- TODO (Khoi - branch feat/frontend-ui): optional confidence threshold slider for live demo comparison -->
+    <div class="actions">
+      <button id="count-btn" type="button" disabled>Count Vehicles</button>
+    </div>
+
+    <div class="error-alert" id="error-alert" role="alert"></div>
+
+    <section class="results" id="results" aria-live="polite">
+      <div class="results-header">
+        <h2>Detection Results</h2>
+        <span class="inference-badge" id="inference-badge"></span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card stat-primary">
+          <div class="stat-value" id="car-count">0</div>
+          <div class="stat-label">Passenger Cars (car)</div>
+        </div>
+        <div class="stat-card stat-primary">
+          <div class="stat-value" id="motorcycle-count">0</div>
+          <div class="stat-label">Motorcycles (motorcycle)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="heavy-count">0</div>
+          <div class="stat-label">Heavy Vehicles (bus + truck)</div>
+        </div>
+        <div class="stat-card stat-total">
+          <div class="stat-value" id="total-count">0</div>
+          <div class="stat-label">Total Vehicles</div>
+        </div>
+      </div>
+
+      <div class="result-image-wrap">
+        <img id="result-img" alt="Annotated image with detected vehicle bounding boxes" />
+        <p class="result-caption">
+          Output annotated by YOLOv8n (filtered to COCO classes: car, motorcycle, bus, truck).
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
