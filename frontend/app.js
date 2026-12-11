@@ -18,12 +18,17 @@ const motorcycleCountEl = document.getElementById("motorcycle-count");
 const heavyCountEl = document.getElementById("heavy-count");
 const totalCountEl = document.getElementById("total-count");
 const resultImg = document.getElementById("result-img");
+const confSlider = document.getElementById("conf-slider");
+const confValue = document.getElementById("conf-value");
+const viewAnnotatedBtn = document.getElementById("view-annotated-btn");
+const viewOriginalBtn = document.getElementById("view-original-btn");
 
 const DEFAULT_BTN_TEXT = "Count Vehicles";
 const MAX_BYTES = 10 * 1024 * 1024;
 
 let selectedFile = null;
 let previewObjectUrl = null;
+let annotatedImageUrl = "";
 
 function showError(message) {
   errorAlert.textContent = message;
@@ -129,6 +134,23 @@ uploadBox.addEventListener("drop", (event) => {
   }
 });
 
+function setResultView(mode) {
+  const showOriginal = mode === "original" && Boolean(previewObjectUrl);
+  resultImg.src = showOriginal ? previewObjectUrl : annotatedImageUrl;
+  resultImg.alt = showOriginal
+    ? "Original uploaded traffic photo"
+    : "Annotated image with detected vehicle bounding boxes";
+  viewAnnotatedBtn.classList.toggle("active", !showOriginal);
+  viewOriginalBtn.classList.toggle("active", showOriginal);
+}
+
+confSlider.addEventListener("input", () => {
+  confValue.textContent = Number(confSlider.value).toFixed(2);
+});
+
+viewAnnotatedBtn.addEventListener("click", () => setResultView("annotated"));
+viewOriginalBtn.addEventListener("click", () => setResultView("original"));
+
 countBtn.addEventListener("click", async () => {
   if (!selectedFile) return;
 
@@ -140,7 +162,9 @@ countBtn.addEventListener("click", async () => {
     const formData = new FormData();
     formData.append("file", selectedFile);
 
-    const response = await fetch("/api/count", {
+    const conf = encodeURIComponent(confSlider.value);
+    const countEndpoint = "/api/count";
+    const response = await fetch(`${countEndpoint}?conf=${conf}`, {
       method: "POST",
       body: formData,
     });
@@ -156,10 +180,9 @@ countBtn.addEventListener("click", async () => {
     heavyCountEl.textContent = counts.heavy_vehicle ?? 0;
     totalCountEl.textContent = counts.total ?? 0;
     inferenceBadge.textContent = `Processed in ${data.inference_ms ?? 0} ms`;
-    resultImg.src = data.annotated_image || "";
+    annotatedImageUrl = data.annotated_image || "";
+    setResultView("annotated");
     resultsSection.classList.add("visible");
-
-    // TODO (Khoi - branch feat/frontend-ui): add a toggle button to switch between Original and Annotated photo
   } catch (err) {
     showError(err.message || "Could not connect to the server.");
   } finally {
