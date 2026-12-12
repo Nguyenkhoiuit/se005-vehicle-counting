@@ -164,9 +164,7 @@ def analyze_traffic_image(
             if class_index in counts:
                 counts[class_index] += 1
 
-    annotated_bgr = result.plot()
-    annotated_rgb = annotated_bgr[:, :, ::-1]
-    annotated_image = Image.fromarray(annotated_rgb)
+    annotated_image = result.plot(line_width=2, font_size=12, pil=True)
 
     buffer = io.BytesIO()
     annotated_image.save(buffer, format="JPEG", quality=90)
@@ -183,19 +181,40 @@ def analyze_traffic_image(
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python -m detector.vehicle_counter <path_to_image>")
-        sys.exit(1)
+    import argparse
 
-    target_path = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(
+        description="Run YOLOv8n vehicle counting on a single traffic image."
+    )
+    parser.add_argument("image_path", help="Path to the input image")
+    parser.add_argument(
+        "--conf",
+        type=float,
+        default=DEFAULT_CONFIDENCE,
+        help=f"Confidence threshold in (0.0, 1.0] (default: {DEFAULT_CONFIDENCE})",
+    )
+    parser.add_argument(
+        "--save",
+        type=str,
+        default=None,
+        help="Optional path to save the annotated JPEG for visual inspection",
+    )
+    args = parser.parse_args()
+
+    target_path = Path(args.image_path)
     if not target_path.is_file():
         print(f"Image file not found: {target_path}")
         sys.exit(1)
 
-    output = analyze_traffic_image(target_path.read_bytes())
+    output = analyze_traffic_image(target_path.read_bytes(), conf_threshold=args.conf)
     c = output["counts"]
     print(
-        f"Cars: {c['car']}, Motorcycles: {c['motorcycle']}, "
+        f"[conf={args.conf}] Cars: {c['car']}, Motorcycles: {c['motorcycle']}, "
         f"Heavy vehicles: {c['heavy_vehicle']} (Bus: {c['bus']}, Truck: {c['truck']}), "
         f"Total: {c['total']}, Inference: {output['inference_ms']} ms"
     )
+
+    if args.save:
+        b64_payload = output["annotated_image"].split(",", 1)[1]
+        Path(args.save).write_bytes(base64.b64decode(b64_payload))
+        print(f"Saved annotated image to: {args.save}")
