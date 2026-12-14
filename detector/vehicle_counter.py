@@ -42,7 +42,7 @@ try:
 except ImportError:
     YOLO = None  # type: ignore[assignment]
 
-MODEL_NAME = "yolov8n.pt"
+MODEL_NAME = "yolo26m.pt"
 CAR_ID = 2
 MOTORCYCLE_ID = 3
 BUS_ID = 5
@@ -184,7 +184,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(
-        description="Run YOLOv8n vehicle counting on a single traffic image."
+        description="Run YOLO26m vehicle counting on a single traffic image."
     )
     parser.add_argument("image_path", help="Path to the input image")
     parser.add_argument(
