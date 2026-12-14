@@ -1,13 +1,4 @@
-"""FastAPI backend serving the single-screen UI and vehicle counting endpoints.
-
-Owner: Tran Manh Tuong (branch feat/backend-api)
-
-REST API contract with frontend:
-- GET /            -> frontend/index.html
-- GET /api/health  -> {"status": "ok", "model": "yolov8n"}
-- GET /api/samples -> list of sample images in frontend/samples/
-- POST /api/count  -> accepts FormData `file`, returns JSON from analyze_traffic_image
-"""
+"""Accept one traffic image and return vehicle counts plus annotated bounding-box JPEG."""
 
 from __future__ import annotations
 
@@ -71,7 +62,7 @@ def serve_index() -> FileResponse:
 @app.get("/api/health")
 def health_check() -> dict:
     """Return service health and active model name."""
-    return {"status": "ok", "model": "yolov8n"}
+    return {"status": "ok", "model": "yolo26m"}
 
 
 @app.get("/api/samples")
@@ -124,7 +115,20 @@ async def count_traffic(
         )
 
     try:
-        return analyze_traffic_image(image_bytes, conf_threshold=conf)
+        result = analyze_traffic_image(image_bytes, conf_threshold=conf)
+
+        filename = file.filename or "unknown"
+        size_kb = len(image_bytes) / 1024
+        inference_ms = result["inference_ms"]
+
+        print(
+            f"[COUNT] filename={filename} | "
+            f"size={size_kb:.1f} KB | "
+            f"inference={inference_ms:.1f} ms"
+        )
+
+        return result
+
     except ValueError as exc:
         raise HTTPException(
             status_code=400,
