@@ -1,5 +1,4 @@
-# Owner: Co Doan Duc Anh (branch feat/devops-qa)
-# Packages the FastAPI app and YOLOv8n model on CPU with offline weights baked in.
+# Packages the FastAPI app and fine-tuned YOLO26 weights on CPU for offline local demos.
 
 FROM python:3.11-slim-bookworm
 
@@ -19,17 +18,14 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Pre-download yolov8n.pt during image build so live demos work offline
-RUN python -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"
-
+COPY weights ./weights
 COPY detector ./detector
 COPY backend ./backend
 COPY frontend ./frontend
 
 EXPOSE 8000
 
-# TODO (Duc Anh - feat/devops-qa):
-# 1. Add a HEALTHCHECK instruction probing http://localhost:8000/api/health.
-# 2. Optional bonus after the laptop build is verified: test building this image on Raspberry Pi 4 (arm64).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" || exit 1
 
 CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]

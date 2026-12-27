@@ -149,6 +149,21 @@ body {
   object-fit: contain;
 }
 
+.preview-note {
+  display: none;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.preview-note.visible {
+  display: block;
+}
+
 .file-name {
   margin-top: 6px;
   font-size: 0.85rem;
@@ -249,7 +264,7 @@ button#count-btn:disabled {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   margin-bottom: 18px;
 }
@@ -265,6 +280,11 @@ button#count-btn:disabled {
 .stat-card.stat-primary {
   background: var(--highlight-bg);
   border-color: var(--highlight-border);
+}
+
+.stat-card.stat-total {
+  background: #eff6ff;
+  border-color: #bfdbfe;
 }
 
 .stat-value {
@@ -318,7 +338,7 @@ button#count-btn:disabled {
   color: var(--muted);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .control-row {
     flex-direction: column;
     align-items: stretch;
@@ -331,5 +351,9 @@ button#count-btn:disabled {
 
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stat-card.stat-total {
+    grid-column: 1 / -1;
   }
 }

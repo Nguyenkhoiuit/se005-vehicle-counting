@@ -1,4 +1,4 @@
-"""Accept one traffic image and return vehicle counts plus annotated bounding-box JPEG."""
+"""FastAPI backend serving the single-screen UI and 4-class vehicle counting API."""
 
 from __future__ import annotations
 
@@ -9,15 +9,48 @@ from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from detector.vehicle_counter import DEFAULT_CONFIDENCE, analyze_traffic_image, preload_model
+from detector.vehicle_counter import (
+    DEFAULT_CONFIDENCE,
+    analyze_traffic_image,
+    get_model_name,
+    preload_model,
+)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 SAMPLES_DIR = FRONTEND_DIR / "samples"
 INDEX_HTML = FRONTEND_DIR / "index.html"
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".jfif",
+    ".png",
+    ".webp",
+    ".heic",
+    ".heif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+}
+ALLOWED_CONTENT_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/pjpeg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "image/heic-sequence",
+    "image/heif-sequence",
+    "image/x-heic",
+    "image/x-heif",
+    "image/bmp",
+    "image/x-ms-bmp",
+    "image/tiff",
+    "image/x-tiff",
+}
+MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
 
 SAMPLE_LABELS = {
     "case1": "Sample 1: Light traffic",
@@ -28,15 +61,18 @@ SAMPLE_LABELS = {
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Preload the YOLOv8n model on startup so the first request responds fast."""
+    """Preload the fine-tuned YOLO26 model on startup so the first request responds fast."""
     preload_model()
     yield
 
 
 app = FastAPI(
     title="SE005 Traffic Snapshot Counter",
-    description="REST API for counting cars, motorcycles, and heavy vehicles from elevated street photos.",
-    version="1.0.0",
+    description=(
+        "REST API for counting cars, container trucks, trucks, and buses "
+        "from traffic photos using a fine-tuned YOLO26 model."
+    ),
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -45,10 +81,19 @@ if FRONTEND_DIR.is_dir():
 
 
 def _is_allowed_image(file: UploadFile) -> bool:
-    """Validate uploaded image MIME type or filename extension."""
-    content_type = (file.content_type or "").lower()
+    """Validate uploaded image MIME type and filename extension."""
+    content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
     suffix = Path(file.filename or "").suffix.lower()
-    return content_type.startswith("image/") or suffix in ALLOWED_EXTENSIONS
+
+    has_valid_ext = suffix in ALLOWED_EXTENSIONS
+    has_valid_mime = content_type in ALLOWED_CONTENT_TYPES
+
+    if suffix and not has_valid_ext:
+        return False
+    if content_type and content_type != "application/octet-stream":
+        if not has_valid_mime and not (has_valid_ext and content_type.startswith("image/")):
+            return False
+    return has_valid_ext or has_valid_mime
 
 
 @app.get("/", include_in_schema=False)
@@ -62,7 +107,7 @@ def serve_index() -> FileResponse:
 @app.get("/api/health")
 def health_check() -> dict:
     """Return service health and active model name."""
-    return {"status": "ok", "model": "yolo26m"}
+    return {"status": "ok", "model": get_model_name()}
 
 
 @app.get("/api/samples")
@@ -90,18 +135,11 @@ async def count_traffic(
     file: UploadFile = File(...),
     conf: float = Query(default=DEFAULT_CONFIDENCE, gt=0.0, le=1.0),
 ) -> dict:
-    """Accept one traffic image and return vehicle counts plus annotated bounding-box JPEG.
-
-    TODO (Manh Tuong - branch feat/backend-api):
-    1. Start the server (`uvicorn backend.app:app --reload --port 8000`) and inspect
-       http://localhost:8000/docs to verify the request and response schema.
-    2. Add simple console logging (filename, size in KB, inference_ms) for demo debugging.
-    3. Test edge cases via Swagger UI: 0-byte file, .txt renamed to .jpg, and file > 10 MB.
-    """
+    """Accept one traffic image and return 4-class vehicle counts plus annotated JPEG."""
     if not _is_allowed_image(file):
         raise HTTPException(
             status_code=400,
-            detail="Please upload a valid image file (.jpg, .jpeg, .png, .webp).",
+            detail="Please upload a valid image file (JPG, PNG, WEBP, HEIC/HEIF, JFIF, BMP, TIFF).",
         )
 
     image_bytes = await file.read()
@@ -111,7 +149,7 @@ async def count_traffic(
     if len(image_bytes) > MAX_FILE_SIZE_BYTES:
         raise HTTPException(
             status_code=413,
-            detail="Image exceeds the 10 MB limit. Please choose a smaller file.",
+            detail="Image exceeds the 20 MB limit. Please choose a smaller file.",
         )
 
     try:
@@ -130,7 +168,9 @@ async def count_traffic(
         return result
 
     except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail="Could not decode the uploaded image. Please try another photo.",
-        ) from exc
+        detail = (
+            str(exc)
+            if "pillow-heif" in str(exc).lower()
+            else "Could not decode the uploaded image. Please try another photo."
+        )
+        raise HTTPException(status_code=400, detail=detail) from exc

@@ -11,13 +11,14 @@
     <header class="page-header">
       <h1>Traffic Vehicle Counter</h1>
       <p>
-        Upload one elevated street photo to count passenger cars, motorcycles, and heavy vehicles using YOLOv8n.
+        Upload one traffic photo to count cars, container trucks, trucks, and buses using
+        <span id="model-name">fine-tuned YOLO26</span>.
       </p>
     </header>
 
     <section class="samples-section" aria-label="Quick overpass samples">
       <div class="samples-header">
-        <span>Quick test with overpass sample photos:</span>
+        <span>Quick test with sample photos:</span>
       </div>
       <div class="samples-list" id="samples-list">
         <span class="samples-empty">No sample photos in frontend/samples/ yet. Upload a traffic photo below.</span>
@@ -28,14 +29,15 @@
       <input
         id="file-input"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*,.heic,.heif,.jfif,.bmp,.tif,.tiff"
       />
       <div class="upload-title">Select a traffic photo or drag and drop here</div>
-      <div class="upload-hint">Supports JPG, PNG, WEBP (max 10 MB)</div>
+      <div class="upload-hint">Supports JPG, PNG, WEBP, HEIC/HEIF, JFIF, BMP, TIFF (max 20 MB)</div>
     </label>
 
     <div class="preview-wrap" id="preview-wrap">
       <img id="preview-img" alt="Selected traffic photo preview" />
+      <div class="preview-note" id="preview-note"></div>
       <div class="file-name" id="file-name"></div>
     </div>
 
@@ -60,15 +62,19 @@
       <div class="stats-grid">
         <div class="stat-card stat-primary">
           <div class="stat-value" id="car-count">0</div>
-          <div class="stat-label">Passenger Cars (car)</div>
+          <div class="stat-label">Cars (car)</div>
         </div>
         <div class="stat-card stat-primary">
-          <div class="stat-value" id="motorcycle-count">0</div>
-          <div class="stat-label">Motorcycles (motorcycle)</div>
+          <div class="stat-value" id="container-truck-count">0</div>
+          <div class="stat-label">Container Trucks</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value" id="heavy-count">0</div>
-          <div class="stat-label">Heavy Vehicles (bus + truck)</div>
+          <div class="stat-value" id="truck-count">0</div>
+          <div class="stat-label">Trucks (truck)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="bus-count">0</div>
+          <div class="stat-label">Buses (bus)</div>
         </div>
         <div class="stat-card stat-total">
           <div class="stat-value" id="total-count">0</div>
@@ -83,7 +89,8 @@
         </div>
         <img id="result-img" alt="Annotated image with detected vehicle bounding boxes" />
         <p class="result-caption">
-          Output annotated by YOLOv8n (filtered to COCO classes: car, motorcycle, bus, truck).
+          Output annotated by <span id="model-caption">fine-tuned YOLO26</span>
+          (4 classes: car, container truck, truck, bus).
         </p>
       </div>
     </section>
