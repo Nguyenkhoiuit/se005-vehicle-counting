@@ -5,6 +5,7 @@ __pycache__/
 .DS_Store
 .env
 *.pt
+!weights/*.pt
 *.mp4
 *.mov
 *.avi

@@ -1,1 +1,1 @@
-"""Vehicle detection package using pretrained YOLOv8n."""
+"""Vehicle detection package using a fine-tuned 4-class YOLO26 model."""
