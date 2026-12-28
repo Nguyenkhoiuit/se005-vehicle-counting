@@ -4,3 +4,4 @@ python-multipart>=0.0.9
 ultralytics>=8.4.0
 pillow>=10.0.0
 pillow-heif>=0.18.0
+lap>=0.5.12
