@@ -1,0 +1,8 @@
+services:
+  traffic-counter:
+    build: .
+    image: traffic-snapshot-counter:latest
+    container_name: se005-vehicle-counter
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: "no"

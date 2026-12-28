@@ -84,10 +84,13 @@ se005-vehicle-counting/
 Running inside Docker (`python:3.11-slim-bookworm`) keeps every machine setup identical and packages `weights/` directly into the image so live demos work offline without downloading weights at runtime. The image also includes a built-in `HEALTHCHECK` probing `/api/health`.
 
 ```bash
-# Build the CPU image
-docker build -t traffic-snapshot-counter .
+# Quick start with Docker Compose (recommended)
+docker compose up --build
+# Stop with Ctrl+C, then:
+docker compose down
 
-# Run the container on port 8000
+# Or build and run manually
+docker build -t traffic-snapshot-counter .
 docker run --rm -p 8000:8000 traffic-snapshot-counter
 ```
 
