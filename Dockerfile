@@ -3,7 +3,8 @@
 FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics
 
 WORKDIR /app
 
@@ -17,6 +18,10 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Pre-fetch Ultralytics plotting font so offline demos never hit the network
+RUN mkdir -p "${YOLO_CONFIG_DIR}" && \
+    python -c "from ultralytics.utils.checks import check_font; check_font('Arial.ttf')"
 
 COPY weights ./weights
 COPY detector ./detector
