@@ -11,8 +11,11 @@ from fastapi.staticfiles import StaticFiles
 
 from detector.vehicle_counter import (
     DEFAULT_CONFIDENCE,
+    DEFAULT_MODEL_KEY,
     analyze_traffic_image,
+    analyze_traffic_video,
     get_model_name,
+    list_available_models,
     preload_model,
 )
 
@@ -33,6 +36,13 @@ ALLOWED_EXTENSIONS = {
     ".tif",
     ".tiff",
 }
+
+ALLOWED_VIDEO_EXTENSIONS = {
+    ".mp4",
+    ".mov",
+    ".webm",
+}
+
 ALLOWED_CONTENT_TYPES = {
     "image/jpeg",
     "image/jpg",
@@ -50,7 +60,8 @@ ALLOWED_CONTENT_TYPES = {
     "image/tiff",
     "image/x-tiff",
 }
-MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_IMAGE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 
 SAMPLE_LABELS = {
     "case1": "Sample 1: Light traffic",
@@ -95,6 +106,18 @@ def _is_allowed_image(file: UploadFile) -> bool:
             return False
     return has_valid_ext or has_valid_mime
 
+def _is_allowed_video(file: UploadFile) -> bool:
+    """Validate uploaded video MIME type and filename extension."""
+    content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    suffix = Path(file.filename or "").suffix.lower()
+
+    return (
+        suffix in ALLOWED_VIDEO_EXTENSIONS
+        and (
+            content_type.startswith("video/")
+            or content_type == "application/octet-stream"
+        )
+    )
 
 @app.get("/", include_in_schema=False)
 def serve_index() -> FileResponse:
@@ -109,6 +132,10 @@ def health_check() -> dict:
     """Return service health and active model name."""
     return {"status": "ok", "model": get_model_name()}
 
+@app.get("/api/models")
+def list_models() -> list[dict]:
+    """Return metadata for all available vehicle detection models."""
+    return list_available_models()
 
 @app.get("/api/samples")
 def list_samples() -> list[dict]:
@@ -134,6 +161,7 @@ def list_samples() -> list[dict]:
 async def count_traffic(
     file: UploadFile = File(...),
     conf: float = Query(default=DEFAULT_CONFIDENCE, gt=0.0, le=1.0),
+    model: str = Query(default=DEFAULT_MODEL_KEY),
 ) -> dict:
     """Accept one traffic image and return 4-class vehicle counts plus annotated JPEG."""
     if not _is_allowed_image(file):
@@ -146,14 +174,18 @@ async def count_traffic(
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
 
-    if len(image_bytes) > MAX_FILE_SIZE_BYTES:
+    if len(image_bytes) > MAX_IMAGE_SIZE_BYTES:
         raise HTTPException(
             status_code=413,
             detail="Image exceeds the 20 MB limit. Please choose a smaller file.",
         )
 
     try:
-        result = analyze_traffic_image(image_bytes, conf_threshold=conf)
+        result = analyze_traffic_image(
+            image_bytes,
+            conf_threshold=conf,
+            model_key=model,
+        )
 
         filename = file.filename or "unknown"
         size_kb = len(image_bytes) / 1024
@@ -168,9 +200,60 @@ async def count_traffic(
         return result
 
     except ValueError as exc:
-        detail = (
-            str(exc)
-            if "pillow-heif" in str(exc).lower()
-            else "Could not decode the uploaded image. Please try another photo."
-        )
+        error_message = str(exc).lower()
+
+        if "unsupported model" in error_message or "pillow-heif" in error_message:
+            detail = str(exc)
+        else:
+            detail = "Could not decode the uploaded image. Please try another photo."
+
         raise HTTPException(status_code=400, detail=detail) from exc
+
+@app.post("/api/count-video")
+async def count_traffic_video(
+    file: UploadFile = File(...),
+    conf: float = Query(default=DEFAULT_CONFIDENCE, gt=0.0, le=1.0),
+    model: str = Query(default=DEFAULT_MODEL_KEY),
+) -> dict:
+    """Accept a video and return unique vehicle counts."""
+    if not _is_allowed_video(file):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a valid video file (MP4, MOV, WEBM).",
+        )
+
+    video_bytes = await file.read()
+
+    if not video_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded video file is empty.",
+        )
+
+    if len(video_bytes) > MAX_VIDEO_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Video exceeds the 50 MB limit. Please choose a smaller file.",
+        )
+
+    try:
+        result = analyze_traffic_video(
+            video_bytes,
+            conf_threshold=conf,
+            model_key=model,
+        )
+
+        filename = file.filename or "unknown"
+        size_kb = len(video_bytes) / 1024
+
+        print(
+            f"[COUNT-VIDEO] filename={filename} | "
+            f"model={model} | "
+            f"size={size_kb:.1f} KB | "
+            f"duration={result['duration_sec']:.1f}s | "
+            f"inference={result['inference_ms']:.1f} ms"
+        )
+
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
