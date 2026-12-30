@@ -60,7 +60,8 @@ ALLOWED_CONTENT_TYPES = {
     "image/tiff",
     "image/x-tiff",
 }
-MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_IMAGE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 
 SAMPLE_LABELS = {
     "case1": "Sample 1: Light traffic",
@@ -112,7 +113,10 @@ def _is_allowed_video(file: UploadFile) -> bool:
 
     return (
         suffix in ALLOWED_VIDEO_EXTENSIONS
-        and content_type.startswith("video/")
+        and (
+            content_type.startswith("video/")
+            or content_type == "application/octet-stream"
+        )
     )
 
 @app.get("/", include_in_schema=False)
@@ -170,10 +174,10 @@ async def count_traffic(
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
 
-    if len(image_bytes) > MAX_FILE_SIZE_BYTES:
+    if len(image_bytes) > MAX_IMAGE_SIZE_BYTES:
         raise HTTPException(
             status_code=413,
-            detail="Image exceeds the 50 MB limit. Please choose a smaller file.",
+            detail="Image exceeds the 20 MB limit. Please choose a smaller file.",
         )
 
     try:
@@ -196,11 +200,13 @@ async def count_traffic(
         return result
 
     except ValueError as exc:
-        detail = (
-            str(exc)
-            if "pillow-heif" in str(exc).lower()
-            else "Could not decode the uploaded image. Please try another photo."
-        )
+        error_message = str(exc).lower()
+
+        if "unsupported model" in error_message or "pillow-heif" in error_message:
+            detail = str(exc)
+        else:
+            detail = "Could not decode the uploaded image. Please try another photo."
+
         raise HTTPException(status_code=400, detail=detail) from exc
 
 @app.post("/api/count-video")
@@ -224,7 +230,7 @@ async def count_traffic_video(
             detail="Uploaded video file is empty.",
         )
 
-    if len(video_bytes) > MAX_FILE_SIZE_BYTES:
+    if len(video_bytes) > MAX_VIDEO_SIZE_BYTES:
         raise HTTPException(
             status_code=413,
             detail="Video exceeds the 50 MB limit. Please choose a smaller file.",
